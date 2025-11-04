@@ -1,52 +1,44 @@
-from sklearn.model_selection import train_test_split
-from hls4ml.utils import config
 import numpy as np
 import pprint
-seed = 0
-
-import tensorflow as tf
-
+import time
 import os
 import shutil
+import tensorflow as tf
 from tensorflow.keras.models import Sequential
-from tensorflow.keras.optimizers import Adam
-from tensorflow.keras.regularizers import l1
 from tensorflow.keras.initializers import RandomUniform
 from qkeras.qlayers import QDense, QActivation
 from qkeras.quantizers import quantized_bits, quantized_relu
 
 import hls4ml
 
-def run_single_layer(n_in, n_out, bits, int_bits, reuse_factor):
-    #os.environ['PATH'] += os.pathsep + '/tools/Xilinx/Vivado/2020.1/bin'
-    os.environ['PATH'] += os.pathsep + '/tools/Xilinx/Vitis_HLS/2024.1/bin'
+def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR):
+    seed = 0
     np.random.seed(seed)
     tf.random.set_seed(seed)
 
-    IN_SIZE = n_in
-    OUT_SIZE = n_out
-    BITS = bits
-    INT = int_bits
-    REUSE_FACTOR = reuse_factor
-
-    proj_name = 'dense_in%d_out%d_<%d,%d>_reuse_%d' % (IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR) 
+    proj_name = f'dense_in{IN_SIZE}_out{OUT_SIZE}<{BITS},{INT}>_reuse_{REUSE_FACTOR}_layers{NUM_LAYERS}'
     output_dir = 'dense_prj/'+proj_name
     result_dir = 'dense_result/'+proj_name
 
-
     model = Sequential()
-    model.add(
-        QDense(
-            OUT_SIZE,
-            input_shape=(IN_SIZE,),
-            name='fc1',
-            kernel_quantizer=quantized_bits(BITS, INT, alpha=1),
-            bias_quantizer=quantized_bits(2*BITS, 2*INT, alpha=1),
-            kernel_initializer=RandomUniform(minval=-1, maxval=1, seed=42),
-            bias_initializer=RandomUniform(minval=-1, maxval=1, seed=56),
+
+    for i in range(NUM_LAYERS):
+        '''
+        Alternate between (IN,OUT) and (OUT,IN) layer sizes to keep the layer MACs same
+        '''
+        layer_in_size, layer_out_size = (IN_SIZE, OUT_SIZE) if i%2==0 else (OUT_SIZE, IN_SIZE)
+        model.add(
+            QDense(
+                layer_out_size,
+                input_shape=(layer_in_size,),
+                name=f'fc{i}',
+                kernel_quantizer=quantized_bits(BITS, INT, alpha=1),
+                bias_quantizer=quantized_bits(2*BITS, 2*INT, alpha=1),
+                kernel_initializer=RandomUniform(minval=-1, maxval=1, seed=42),
+                bias_initializer=RandomUniform(minval=-1, maxval=1, seed=56),
+            )
         )
-    )
-    model.add(QActivation(quantized_relu(BITS, INT), name='relu1'))    
+        model.add(QActivation(quantized_relu(BITS, INT), name=f'relu{i}'))    
 
 
     config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='VivadoAccelerator')
@@ -62,7 +54,7 @@ def run_single_layer(n_in, n_out, bits, int_bits, reuse_factor):
         backend='Vitis', 
         output_dir=output_dir, 
         part='xcvc1902-vsva2197-2MP-e-S',
-        clock_period=10,
+        clock_period=5,
         io_type='io_stream',
         interface="axi_stream",
         input_type='double',
@@ -81,8 +73,21 @@ def run_single_layer(n_in, n_out, bits, int_bits, reuse_factor):
     shutil.copy(output_dir+'/vivado_synth.rpt', result_dir+'/'+proj_name+'_vsynth.rpt')        
 
 
+def time_block(fn, *args, **kwargs):
+    t0 = time.perf_counter()
+    out = fn(*args, **kwargs)
+    dt = time.perf_counter() - t0
+
+    h = int(dt // 3600)
+    m = int((dt % 3600) // 60)
+    s = dt % 60
+
+    print(f"{fn.__name__} took {dt*1e3:.2f} ms = {h}h {m:02d}m {s:06.3f}s")
+    return out, dt
+
+
 if __name__ == "__main__":
-    run_single_layer(n_in=32, n_out=64, bits=8, int_bits=4, reuse_factor=1)
+    out, dt = time_block(run_dense_model, NUM_LAYERS=10, IN_SIZE=32, OUT_SIZE=64, BITS=8, INT=4, REUSE_FACTOR=1)
 
 
 
