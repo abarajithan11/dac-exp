@@ -87,7 +87,7 @@ def time_block(fn, *args, **kwargs):
 
 
 if __name__ == "__main__":
-    out, dt = time_block(run_dense_model, NUM_LAYERS=10, IN_SIZE=32, OUT_SIZE=64, BITS=8, INT=4, REUSE_FACTOR=1)
+    out, dt = time_block(run_dense_model, NUM_LAYERS=50, IN_SIZE=32, OUT_SIZE=64, BITS=8, INT=4, REUSE_FACTOR=1)
 
 
 

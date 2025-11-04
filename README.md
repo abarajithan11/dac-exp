@@ -13,3 +13,13 @@ To run:
 cd exp
 python exp.py
 ```
+
+Tmux commands:
+```
+tmux new -s myjob        # opens a new tmux session
+
+# detach:  Ctrl-b  then  d
+
+tmux ls
+tmux attach -t myjob
+```
