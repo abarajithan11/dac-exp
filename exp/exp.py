@@ -11,12 +11,12 @@ from qkeras.quantizers import quantized_bits, quantized_relu
 
 import hls4ml
 
-def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR):
+def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR, PART, CLK_PERIOD):
     seed = 0
     np.random.seed(seed)
     tf.random.set_seed(seed)
 
-    proj_name = f'dense_in{IN_SIZE}_out{OUT_SIZE}<{BITS},{INT}>_reuse_{REUSE_FACTOR}_layers{NUM_LAYERS}'
+    proj_name = f'dense_in({IN_SIZE})_out({OUT_SIZE})[{BITS},{INT}]_reuse({REUSE_FACTOR})_layers({NUM_LAYERS})_part({PART})_clk({CLK_PERIOD})'
     output_dir = 'dense_prj/'+proj_name
     result_dir = 'dense_result/'+proj_name
 
@@ -41,7 +41,7 @@ def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR):
         model.add(QActivation(quantized_relu(BITS, INT), name=f'relu{i}'))    
 
 
-    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='VivadoAccelerator')
+    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='Vivado')
     config['Model']['ReuseFactor'] = REUSE_FACTOR
     config['Model']['Precision'] = 'ap_fixed<%d,%d>' % (BITS, INT+1)
     print("-----------------------------------")
@@ -53,8 +53,8 @@ def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR):
         hls_config=config, 
         backend='Vitis', 
         output_dir=output_dir, 
-        part='xcvc1902-vsva2197-2MP-e-S',
-        clock_period=5,
+        part=PART,
+        clock_period=CLK_PERIOD,
         io_type='io_stream',
         interface="axi_stream",
         input_type='double',
@@ -87,7 +87,18 @@ def time_block(fn, *args, **kwargs):
 
 
 if __name__ == "__main__":
-    out, dt = time_block(run_dense_model, NUM_LAYERS=50, IN_SIZE=32, OUT_SIZE=64, BITS=8, INT=4, REUSE_FACTOR=1)
+    out, dt = time_block(
+        run_dense_model, 
+        NUM_LAYERS=1, 
+        IN_SIZE=32, 
+        OUT_SIZE=32, 
+        BITS=8, 
+        INT=4, 
+        REUSE_FACTOR=1,
+        PART = 'xcvc1902-vsva2197-2MP-e-S', # VCK190
+        # PART = 'xczu7ev-ffvc1156-2-e', # ZCU104
+        CLK_PERIOD=5
+        )
 
 
 
