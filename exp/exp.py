@@ -41,7 +41,7 @@ def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR, PART
         model.add(QActivation(quantized_relu(BITS, INT), name=f'relu{i}'))    
 
 
-    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='Vivado')
+    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='Vitis')
     config['Model']['ReuseFactor'] = REUSE_FACTOR
     config['Model']['Precision'] = 'ap_fixed<%d,%d>' % (BITS, INT+1)
     print("-----------------------------------")
@@ -89,13 +89,13 @@ def time_block(fn, *args, **kwargs):
 if __name__ == "__main__":
     out, dt = time_block(
         run_dense_model, 
-        NUM_LAYERS=1, 
+        NUM_LAYERS=100, 
         IN_SIZE=32, 
         OUT_SIZE=32, 
         BITS=8, 
         INT=4, 
-        REUSE_FACTOR=1,
-        PART = 'xcvc1902-vsva2197-2MP-e-S', # VCK190
+        REUSE_FACTOR=4,
+        PART = 'xcve2802-vsvh1760-2MP-e-S',
         # PART = 'xczu7ev-ffvc1156-2-e', # ZCU104
         CLK_PERIOD=5
         )
