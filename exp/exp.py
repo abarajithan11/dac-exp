@@ -2,6 +2,7 @@ import numpy as np
 import pprint
 import time
 import os
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 import shutil
 import tensorflow as tf
 from tensorflow.keras.models import Sequential
@@ -41,7 +42,7 @@ def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR, PART
         model.add(QActivation(quantized_relu(BITS, INT), name=f'relu{i}'))    
 
 
-    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='Vitis')
+    config = hls4ml.utils.config_from_keras_model(model, granularity='Model', backend='VivadoAccelerator')
     config['Model']['ReuseFactor'] = REUSE_FACTOR
     config['Model']['Precision'] = 'ap_fixed<%d,%d>' % (BITS, INT+1)
     print("-----------------------------------")
@@ -55,6 +56,7 @@ def run_dense_model(NUM_LAYERS, IN_SIZE, OUT_SIZE, BITS, INT, REUSE_FACTOR, PART
         output_dir=output_dir, 
         part=PART,
         clock_period=CLK_PERIOD,
+        Strategy='Resource',
         io_type='io_stream',
         interface="axi_stream",
         input_type='double',
@@ -89,12 +91,12 @@ def time_block(fn, *args, **kwargs):
 if __name__ == "__main__":
     out, dt = time_block(
         run_dense_model, 
-        NUM_LAYERS=100, 
-        IN_SIZE=32, 
-        OUT_SIZE=32, 
+        NUM_LAYERS=10, 
+        IN_SIZE=64, 
+        OUT_SIZE=64, 
         BITS=8, 
-        INT=4, 
-        REUSE_FACTOR=4,
+        INT=0, 
+        REUSE_FACTOR=16,
         PART = 'xcve2802-vsvh1760-2MP-e-S',
         # PART = 'xczu7ev-ffvc1156-2-e', # ZCU104
         CLK_PERIOD=5
