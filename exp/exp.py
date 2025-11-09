@@ -91,14 +91,13 @@ def time_block(fn, *args, **kwargs):
 if __name__ == "__main__":
     out, dt = time_block(
         run_dense_model, 
-        NUM_LAYERS=10, 
-        IN_SIZE=64, 
-        OUT_SIZE=64, 
+        NUM_LAYERS=25, 
+        IN_SIZE=32, 
+        OUT_SIZE=32, 
         BITS=8, 
         INT=0, 
-        REUSE_FACTOR=16,
+        REUSE_FACTOR=1,
         PART = 'xcve2802-vsvh1760-2MP-e-S',
-        # PART = 'xczu7ev-ffvc1156-2-e', # ZCU104
         CLK_PERIOD=5
         )
 
